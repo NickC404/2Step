@@ -381,8 +381,9 @@ test.describe('Security', () => {
             await settle(500);
 
             // Proves worker traffic is being captured, so an empty result means something.
-            const control = `${serverUrl}/worker-control`;
-            await worker.evaluate(url => fetch(url, { mode: 'no-cors' }).catch(() => {}), control);
+            // It reads the extension's own file because the CSP blocks anything else.
+            const control = `chrome-extension://${extensionId}/manifest.json?worker-control`;
+            await worker.evaluate(url => fetch(url), control);
             await settle(300);
 
             context.off('request', onRequest);
@@ -390,7 +391,7 @@ test.describe('Security', () => {
 
             expect(requests).toContain(control);
             const external = requests.filter(url =>
-                !url.startsWith('chrome-extension://') && url !== visited && url !== control && !url.endsWith('/favicon.ico'));
+                !url.startsWith('chrome-extension://') && url !== visited && !url.endsWith('/favicon.ico'));
             expect(external).toEqual([]);
             expect(logs.join('\n')).not.toContain(token);
             expect(JSON.stringify(await worker.evaluate(() => chrome.storage.local.get(null)))).not.toContain(token);
@@ -416,6 +417,35 @@ test.describe('Security', () => {
             for (const url of ['chrome://settings/', 'file:///Users/someone/private.txt', 'not an address', undefined]) {
                 expect(await replyFor(url), String(url)).toEqual([{ type: 'TAB_DOMAIN', domain: null }]);
             }
+        });
+
+        test('Chrome blocks fetches, beacons, images and styles from every part of the extension', async () => {
+            const attempt = async (base) => {
+                const blocked = await fetch(`${base}/fetch`, { mode: 'no-cors' }).then(() => false, () => true);
+                if (globalThis.document) {
+                    new Image().src = `${base}/image`;
+                    navigator.sendBeacon(`${base}/beacon`, 'x');
+                    const link = document.createElement('link');
+                    link.rel = 'stylesheet';
+                    link.href = `${base}/style`;
+                    document.head.append(link);
+                }
+                return blocked;
+            };
+            // An ordinary page gets through with all four, so an empty log means something.
+            const site = await context.newPage();
+            await site.goto(`${serverUrl}/page`);
+            serverLog.length = 0;
+            expect(await site.evaluate(attempt, `${serverUrl}/site`)).toBe(false);
+            await expect.poll(() => serverLog.filter(url => url !== '/favicon.ico').sort()).toEqual(['/site/beacon', '/site/fetch', '/site/image', '/site/style']);
+            await site.close();
+
+            serverLog.length = 0;
+            expect(await worker.evaluate(attempt, `${serverUrl}/worker`)).toBe(true);
+            expect(await page.evaluate(attempt, `${serverUrl}/wrapper`)).toBe(true);
+            expect(await frame.evaluate(attempt, `${serverUrl}/ui`)).toBe(true);
+            await settle(500);
+            expect(serverLog).toEqual([]);
         });
     });
 });

@@ -14,6 +14,7 @@ const FILES = [
     'icons/icon48.png',
     'icons/icon128.png',
     'popup/index.html',
+    'popup/wrapper.css',
     'popup/wrapper.js',
     'popup/ui.html',
     'popup/ui-logic.js',

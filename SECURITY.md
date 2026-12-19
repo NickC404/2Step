@@ -49,7 +49,7 @@ The popup's interface runs in a sandboxed page with no access to Chrome's extens
 - opens `https` links only, and only just after a click or key press
 - stores only the IDs of real tips
 
-The content security policy allows scripts from the extension's own package only, and stops the popup's frame loading outside pages.
+The content security policy allows scripts from the extension's own package only, blocks fetches, beacons, images and styles from outside addresses, and stops the popup's frame loading outside pages.
 
 ### Third-Party Data
 
