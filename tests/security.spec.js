@@ -4,7 +4,9 @@ import { createServer } from 'http';
 import { tmpdir } from 'os';
 import path from 'path';
 import { findSite, SHARED_SUFFIXES } from '../lib/sites.js';
-import { isDomain, isHttpsUrl, isMethodList } from '../scripts/site-validation.js';
+import {
+    buildSites, isDomain, isHttpsUrl, isMethodList, linksToReview, parseSuffixList, printable, shrankTooMuch, uncoveredSuffixes,
+} from '../scripts/site-validation.js';
 import { openPopupOn } from './helpers.js';
 
 const DIST = path.resolve('dist');
@@ -551,6 +553,83 @@ test.describe('Security: directory import validation', () => {
 
         const rejected = ['totp', ['<img src=x>'], ['TOTP'], [1], [null], {}, null];
         for (const value of rejected) expect(isMethodList(value), String(value)).toBe(false);
+    });
+
+    test('a site keeps its own entry when another entry claims its domain', () => {
+        const real = { domain: 'paypal.com', tfa: ['totp'], documentation: 'https://paypal.com/2fa' };
+        const thief = { domain: 'thief.example', documentation: 'https://evil.example/', 'additional-domains': ['paypal.com', 'own.example'] };
+        for (const feed of [[['a', real], ['b', thief]], [['b', thief], ['a', real]]]) {
+            const { sites, conflicts } = buildSites(feed);
+            expect(sites['paypal.com'].documentation).toBe('https://paypal.com/2fa');
+            expect(sites['own.example'].documentation).toBe('https://evil.example/');
+            expect(conflicts).toHaveLength(1);
+            expect(conflicts[0]).toContain('paypal.com');
+        }
+    });
+
+    test('control characters in rejected values are escaped', () => {
+        const { sites, rejected } = buildSites([['x', { domain: '\u001b[2Jx.example', tfa: 'bad' }]]);
+        expect(Object.keys(sites)).toEqual([]);
+        expect(rejected).toHaveLength(2);
+        expect(rejected.join('')).not.toContain('\u001b');
+    });
+
+    test('broken or cut-down feeds are refused', () => {
+        expect(() => buildSites({})).toThrow('not an array');
+        expect(buildSites([null, 5, ['x'], ['x', null]]).sites).toEqual(Object.create(null));
+        expect(shrankTooMuch(3371, 0)).toBe(true);
+        expect(shrankTooMuch(0, 0)).toBe(true);
+        expect(shrankTooMuch(3371, 2000)).toBe(true);
+        expect(shrankTooMuch(3371, 3300)).toBe(false);
+        expect(shrankTooMuch(0, 3371)).toBe(false);
+    });
+
+    test('shared suffixes that lookups do not know about are found', () => {
+        const entries = Object.fromEntries(['github.com', 'co.uk', 'gov.uk', 'host.example', 'render.com'].map(d => [d, {}]));
+        const rules = ['com', 'co.uk', 'gov.uk', '*.ck', 'apps.host.example', '*.run.host.example', 'app.render.com'];
+        expect(uncoveredSuffixes(entries, rules)).toEqual([
+            'co.uk (gets the entry for co.uk)',
+            'apps.host.example (gets the entry for host.example)',
+            '*.run.host.example (gets the entry for host.example)',
+        ]);
+    });
+
+    test('only the complete Public Suffix List is accepted', () => {
+        const rules = Array.from({ length: 6000 }, (_, i) => `s${i}.example`);
+        const list = lines => ['// ===BEGIN ICANN DOMAINS===', ...lines, '!not.a.rule', '// ===END PRIVATE DOMAINS===', ''].join('\n');
+        expect(parseSuffixList(list(rules))).toEqual(rules);
+
+        const refused = ['', '<html>error</html>', list(rules.slice(0, 10)), list(rules).split('// ===END')[0], rules.join('\n')];
+        for (const text of refused) expect(() => parseSuffixList(text)).toThrow('Public Suffix List');
+    });
+
+    test('new links to another host are listed for review', () => {
+        const link = documentation => ({ documentation });
+        const before = { 'same.com': link('https://elsewhere.example/') };
+        const after = {
+            'same.com': link('https://elsewhere.example/'),
+            'own.com': link('https://help.own.com/2fa'),
+            'look.com': link('https://evil-look.com/2fa'),
+            'none.com': {},
+        };
+        expect(linksToReview(before, after)).toEqual(['look.com -> https://evil-look.com/2fa']);
+
+        // A subdomain of a shared host is somebody else's page.
+        expect(linksToReview({}, {
+            'carrd.co': link('https://evil.carrd.co/2fa'),
+            'render.com': link('https://evil.app.render.com/2fa'),
+        })).toEqual(['carrd.co -> https://evil.carrd.co/2fa', 'render.com -> https://evil.app.render.com/2fa']);
+        expect(linksToReview({}, {
+            'carrd.co': link('https://www.carrd.co/2fa'),
+            'render.com': link('https://docs.render.com/2fa'),
+        })).toEqual([]);
+    });
+
+    test('downloaded text cannot disguise itself in the terminal', () => {
+        const review = linksToReview({}, { 'look.com': { documentation: 'https://evil.example/\u001b[2K\r\u009b1A\u202e\n' } });
+        expect(review).toHaveLength(1);
+        expect(printable(review[0])).toBe('look.com -> https://evil.example/\\u001b[2K\\u000d\\u009b1A\\u202e\\u000a');
+        expect(printable('own.com -> https://help.own.com/2fa?a=1#b')).toBe('own.com -> https://help.own.com/2fa?a=1#b');
     });
 });
 

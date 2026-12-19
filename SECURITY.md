@@ -53,7 +53,7 @@ The content security policy allows scripts from the extension's own package only
 
 ### Third-Party Data
 
-The directory data is treated as untrusted. `scripts/site-validation.js` checks it at import: domains and method IDs must be well formed, and setup links must be `https` with no username or password. Anything else is dropped. The popup checks links again before showing them, and renders all directory text as plain text.
+The directory data is treated as untrusted. `scripts/site-validation.js` checks it at import: domains and method IDs must be well formed, and setup links must be `https` with no username or password. Anything else is dropped. These checks can't tell whether a link leads to the right site, so the importer lists links to other hosts for a person to review. The popup checks links again before showing them, and renders all directory text as plain text.
 
 ### Testing
 
