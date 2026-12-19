@@ -142,11 +142,11 @@ const status = computed(() => {
   }
   if (props.site.listed) {
     return {
-      banner: 'bg-amber-100',
-      icon: 'bg-amber-200 text-amber-600',
-      title: 'text-amber-800',
-      text: 'text-amber-700',
-      avatar: 'bg-amber-100 text-amber-800',
+      banner: 'bg-red-100',
+      icon: 'bg-red-200 text-red-600',
+      title: 'text-red-800',
+      text: 'text-red-700',
+      avatar: 'bg-red-100 text-red-800',
       heading: '2FA Not Supported',
       message: 'This site does not currently support 2FA.',
       summary: 'No 2FA methods available'
@@ -218,7 +218,7 @@ const rankedMethods = computed(() => {
     .map(m => ({
       id: m,
       ...getMethod(m),
-      icon: methodIcons[m.toLowerCase()] ?? IconLock,
+      icon: Object.hasOwn(methodIcons, m.toLowerCase()) ? methodIcons[m.toLowerCase()] : IconLock,
     }))
     .sort((a, b) => a.strengthOrder - b.strengthOrder);
 });

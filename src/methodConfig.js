@@ -8,6 +8,7 @@
 export const methodConfig = {
   u2f: {
     label: 'Security Key (U2F)',
+    shortLabel: 'Security Key',
     strength: 'Best',
     strengthBadgeClass: 'bg-emerald-100 text-emerald-700',
     colorClass: 'bg-emerald-100 text-emerald-700',
@@ -16,14 +17,16 @@ export const methodConfig = {
   },
   'custom-hardware': {
     label: 'Hardware Token',
-    strength: 'Best',
-    strengthBadgeClass: 'bg-emerald-100 text-emerald-700',
-    colorClass: 'bg-emerald-100 text-emerald-700',
-    strengthOrder: 1,
-    description: 'A proprietary hardware token for strong offline authentication.',
+    shortLabel: 'Hardware',
+    strength: 'Strong',
+    strengthBadgeClass: 'bg-sky-100 text-sky-700',
+    colorClass: 'bg-sky-100 text-sky-700',
+    strengthOrder: 2,
+    description: "A provider's own hardware token, such as a code generator or card reader. Works offline, but a code you type in can still be phished.",
   },
   totp: {
     label: 'Authenticator App (TOTP)',
+    shortLabel: 'TOTP',
     strength: 'Strong',
     strengthBadgeClass: 'bg-sky-100 text-sky-700',
     colorClass: 'bg-sky-100 text-sky-700',
@@ -32,6 +35,7 @@ export const methodConfig = {
   },
   'custom-software': {
     label: 'Authenticator App',
+    shortLabel: 'App',
     strength: 'Strong',
     strengthBadgeClass: 'bg-sky-100 text-sky-700',
     colorClass: 'bg-sky-100 text-sky-700',
@@ -40,6 +44,7 @@ export const methodConfig = {
   },
   email: {
     label: 'Email Code',
+    shortLabel: 'Email',
     strength: 'Fair',
     strengthBadgeClass: 'bg-amber-100 text-amber-800',
     colorClass: 'bg-amber-100 text-amber-700',
@@ -48,6 +53,7 @@ export const methodConfig = {
   },
   call: {
     label: 'Voice Call',
+    shortLabel: 'Call',
     strength: 'Fair',
     strengthBadgeClass: 'bg-amber-100 text-amber-800',
     colorClass: 'bg-amber-100 text-amber-700',
@@ -56,6 +62,7 @@ export const methodConfig = {
   },
   sms: {
     label: 'SMS Text Code',
+    shortLabel: 'SMS',
     strength: 'Weak',
     strengthBadgeClass: 'bg-red-100 text-red-700',
     colorClass: 'bg-red-100 text-red-700',
@@ -66,6 +73,7 @@ export const methodConfig = {
 
 export const methodFallback = (id) => ({
   label: id.toUpperCase(),
+  shortLabel: id.toUpperCase(),
   strength: 'Unknown',
   strengthBadgeClass: 'bg-gray-100 text-gray-700',
   colorClass: 'bg-gray-50 text-gray-600',
@@ -73,4 +81,8 @@ export const methodFallback = (id) => ({
   description: 'An additional security method used to verify your identity.',
 });
 
-export const getMethod = (id) => methodConfig[id.toLowerCase()] ?? methodFallback(id);
+// Own keys only, so an ID such as "constructor" can't reach an inherited property.
+export const getMethod = (id) => {
+  const key = id.toLowerCase();
+  return Object.hasOwn(methodConfig, key) ? methodConfig[key] : methodFallback(id);
+};

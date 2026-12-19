@@ -19,7 +19,7 @@
           :aria-label="`Current site: ${currentSite.domain}, ${currentSite.has2FA ? '2FA supported' : currentSite.listed ? '2FA not supported' : 'not in the 2FA Directory'}`"
         >
           <span
-            :class="['w-1.5 h-1.5 rounded-full shrink-0', currentSite.has2FA ? 'bg-emerald-400' : currentSite.listed ? 'bg-amber-400' : 'bg-white/60']"
+            :class="['w-1.5 h-1.5 rounded-full shrink-0', currentSite.has2FA ? 'bg-emerald-400' : currentSite.listed ? 'bg-red-300' : 'bg-white/60']"
             aria-hidden="true"
           ></span>
           <span class="text-xs font-medium text-white truncate">{{ currentSite.domain }}</span>
@@ -78,7 +78,7 @@
                 type="search"
                 v-model="settings.search"
                 :label="`Search ${Object.keys(sitesData).length.toLocaleString()} sites in the 2FA Directory`"
-                placeholder="Search domains (e.g. google.com)..."
+                placeholder="Search domains (e.g. github.com)..."
                 autocorrect="off"
                 autocapitalize="off"
                 spellcheck="false"
@@ -135,7 +135,7 @@
           <!-- No results -->
           <div v-else-if="settings.search && !filteredSites.length" class="text-center py-8 px-6">
             <p class="text-sm text-gray-500">No sites found matching "{{ settings.search }}"</p>
-            <p class="text-xs text-gray-500 mt-1">Try a domain like "google.com"</p>
+            <p class="text-xs text-gray-500 mt-1">Try a domain like "github.com"</p>
           </div>
 
           <!-- Empty state: popular sites -->
@@ -382,7 +382,7 @@
     { domain: 'github.com',  label: 'GitHub' },
     { domain: 'amazon.com',  label: 'Amazon' },
     { domain: 'paypal.com',  label: 'PayPal' },
-    { domain: 'twitter.com', label: 'Twitter' },
+    { domain: 'x.com',       label: 'X' },
     { domain: 'outlook.com', label: 'Outlook' },
   ];
 

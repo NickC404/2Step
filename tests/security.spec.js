@@ -7,6 +7,7 @@ import { findSite, SHARED_SUFFIXES } from '../lib/sites.js';
 import {
     buildSites, isDomain, isHttpsUrl, isMethodList, linksToReview, parseSuffixList, printable, shrankTooMuch, uncoveredSuffixes,
 } from '../scripts/site-validation.js';
+import { getMethod } from '../src/methodConfig.js';
 import { openPopupOn } from './helpers.js';
 
 const DIST = path.resolve('dist');
@@ -630,6 +631,11 @@ test.describe('Security: directory import validation', () => {
         expect(review).toHaveLength(1);
         expect(printable(review[0])).toBe('look.com -> https://evil.example/\\u001b[2K\\u000d\\u009b1A\\u202e\\u000a');
         expect(printable('own.com -> https://help.own.com/2fa?a=1#b')).toBe('own.com -> https://help.own.com/2fa?a=1#b');
+    });
+
+    test('method IDs never reach inherited properties', () => {
+        expect(getMethod('constructor')).toMatchObject({ label: 'CONSTRUCTOR', strength: 'Unknown' });
+        expect(getMethod('TOTP').strength).toBe('Strong');
     });
 });
 

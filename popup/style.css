@@ -9,15 +9,15 @@
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
       "Courier New", monospace;
     --color-red-100: light-dark(oklch(93.6% 0.032 17.717), #4a1518);
+    --color-red-200: light-dark(oklch(88.5% 0.062 18.334), #641c20);
     --color-red-300: oklch(80.8% 0.114 19.571);
+    --color-red-600: light-dark(oklch(57.7% 0.245 27.325), #ff8a8a);
     --color-red-700: light-dark(oklch(50.5% 0.213 27.518), #ffa2a2);
+    --color-red-800: light-dark(oklch(44.4% 0.177 26.899), #ffc9c9);
     --color-amber-100: light-dark(oklch(96.2% 0.059 95.617), #45310b);
     --color-amber-200: light-dark(oklch(92.4% 0.12 95.746), #5c4310);
-    --color-amber-400: oklch(82.8% 0.189 84.429);
-    --color-amber-600: light-dark(oklch(66.6% 0.179 58.318), #fcbb00);
     --color-amber-700: light-dark(oklch(55.5% 0.163 48.998), #ffd230);
     --color-amber-800: light-dark(oklch(47.3% 0.137 46.201), #fee685);
-    --color-emerald-50: light-dark(oklch(97.9% 0.021 166.113), #0a2a21);
     --color-emerald-100: light-dark(oklch(95% 0.052 163.051), #0d3b2e);
     --color-emerald-200: light-dark(oklch(90.5% 0.093 164.15), #14523f);
     --color-emerald-400: oklch(76.5% 0.177 163.223);
@@ -490,12 +490,6 @@
   .border-emerald-100 {
     border-color: var(--color-emerald-100);
   }
-  .border-emerald-100\/50 {
-    border-color: color-mix(in srgb, light-dark(oklch(95% 0.052 163.051), #0d3b2e) 50%, transparent);
-    @supports (color: color-mix(in lab, red, red)) {
-      border-color: color-mix(in oklab, var(--color-emerald-100) 50%, transparent);
-    }
-  }
   .border-gray-100 {
     border-color: var(--color-gray-100);
   }
@@ -529,9 +523,6 @@
   .bg-amber-200 {
     background-color: var(--color-amber-200);
   }
-  .bg-amber-400 {
-    background-color: var(--color-amber-400);
-  }
   .bg-blue-50 {
     background-color: var(--color-blue-50);
   }
@@ -540,9 +531,6 @@
   }
   .bg-current {
     background-color: currentcolor;
-  }
-  .bg-emerald-50 {
-    background-color: var(--color-emerald-50);
   }
   .bg-emerald-100 {
     background-color: var(--color-emerald-100);
@@ -570,6 +558,9 @@
   }
   .bg-red-100 {
     background-color: var(--color-red-100);
+  }
+  .bg-red-200 {
+    background-color: var(--color-red-200);
   }
   .bg-red-300 {
     background-color: var(--color-red-300);
@@ -763,9 +754,6 @@
     --tw-tracking: var(--tracking-widest);
     letter-spacing: var(--tracking-widest);
   }
-  .text-amber-600 {
-    color: var(--color-amber-600);
-  }
   .text-amber-700 {
     color: var(--color-amber-700);
   }
@@ -805,8 +793,14 @@
   .text-link {
     color: var(--color-link);
   }
+  .text-red-600 {
+    color: var(--color-red-600);
+  }
   .text-red-700 {
     color: var(--color-red-700);
+  }
+  .text-red-800 {
+    color: var(--color-red-800);
   }
   .text-sky-700 {
     color: var(--color-sky-700);

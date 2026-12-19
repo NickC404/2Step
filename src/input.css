@@ -48,7 +48,10 @@
     --color-amber-800: light-dark(oklch(47.3% 0.137 46.201), #fee685);
 
     --color-red-100: light-dark(oklch(93.6% 0.032 17.717), #4a1518);
+    --color-red-200: light-dark(oklch(88.5% 0.062 18.334), #641c20);
+    --color-red-600: light-dark(oklch(57.7% 0.245 27.325), #ff8a8a);
     --color-red-700: light-dark(oklch(50.5% 0.213 27.518), #ffa2a2);
+    --color-red-800: light-dark(oklch(44.4% 0.177 26.899), #ffc9c9);
 
     --color-sky-100: light-dark(oklch(95.1% 0.026 236.824), #0c3a52);
     --color-sky-700: light-dark(oklch(50% 0.134 242.749), #74d4ff);
