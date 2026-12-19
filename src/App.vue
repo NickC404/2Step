@@ -416,15 +416,23 @@
     window.parent.postMessage({ type: 'SAVE_TIPS', ids: [...doneTipIds.value] }, '*');
   };
 
+  // Nothing is saved until the stored list has arrived: saving sooner would
+  // replace it with only the ticks made so far.
   const toggleTip = (id) => {
     flipTip(id);
-    if (!tipsLoaded) pendingTipToggles.push(id);
-    saveTips();
+    if (tipsLoaded) {
+      saveTips();
+    } else {
+      pendingTipToggles.push(id);
+    }
   };
 
   const applySavedTips = (ids) => {
+    // Not a list: the stored tips couldn't be read. Leave them alone, so new
+    // ticks last only until the popup closes.
+    if (!Array.isArray(ids)) return;
     tipsLoaded = true;
-    doneTipIds.value = Array.isArray(ids) ? ids.filter(id => typeof id === 'string') : [];
+    doneTipIds.value = ids.filter(id => typeof id === 'string');
     if (pendingTipToggles.length) {
       pendingTipToggles.splice(0).forEach(flipTip);
       saveTips();
@@ -548,16 +556,12 @@
         return;
       }
 
-      if (event.data.type === 'TAB_URL') {
-        try {
-          const url = new URL(event.data.url);
-          if (url.protocol === 'http:' || url.protocol === 'https:') {
-            checkSite(url.hostname);
-          } else {
-            // chrome:// pages, the new-tab page, local files
-            setUncheckable();
-          }
-        } catch (e) {
+      if (event.data.type === 'TAB_DOMAIN') {
+        const { domain } = event.data;
+        if (typeof domain === 'string' && domain) {
+          checkSite(domain);
+        } else {
+          // chrome:// pages, the new-tab page, local files
           setUncheckable();
         }
       }
@@ -568,7 +572,7 @@
     });
 
     // Use '*' as target — parent is always the extension popup page.
-    window.parent.postMessage({ type: 'GET_TAB_URL' }, '*');
+    window.parent.postMessage({ type: 'GET_TAB_DOMAIN' }, '*');
     window.parent.postMessage({ type: 'GET_TIPS' }, '*');
 
     // The wrapper always answers, but if its reply never arrives (it failed to

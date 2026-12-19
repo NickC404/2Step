@@ -1,4 +1,5 @@
 import faqData from '../faq/tips-faq.json';
+import { isHttpsUrl } from '../lib/sites.js';
 
 const sandboxFrame = document.getElementById('sandbox-frame');
 sandboxFrame.src = 'ui.html';
@@ -22,6 +23,17 @@ const postToSandbox = (message) => {
     sandboxFrame.contentWindow?.postMessage(message, '*');
 };
 
+// The app only needs the site's domain, so the rest of the address (path, query,
+// fragment, any credentials) stays here. Null means a page that can't be checked.
+const getWebDomain = (address) => {
+    try {
+        const { protocol, hostname } = new URL(address);
+        return protocol === 'https:' || protocol === 'http:' ? hostname : null;
+    } catch {
+        return null;
+    }
+};
+
 // This script allows communication between the sandboxed UI and the background script
 window.addEventListener('message', async (event) => {
     // Sandboxed iframes in Chrome extensions have an origin of 'null'
@@ -36,24 +48,29 @@ window.addEventListener('message', async (event) => {
         return;
     }
 
-    if (event.data.type === 'GET_TAB_URL') {
+    if (event.data.type === 'GET_TAB_DOMAIN') {
         // Always answer, so the app never waits on a reply that isn't coming.
         try {
             const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-            postToSandbox({ type: 'TAB_URL', url: tab?.url ?? null });
+            postToSandbox({ type: 'TAB_DOMAIN', domain: getWebDomain(tab?.url) });
         } catch (e) {
-            console.error('Error fetching tab URL:', e);
-            postToSandbox({ type: 'TAB_URL', url: null });
+            console.error('Error fetching tab domain:', e);
+            postToSandbox({ type: 'TAB_DOMAIN', domain: null });
         }
     }
 
     // Open external links on the app's behalf. The sandboxed iframe can't
-    // navigate or open tabs itself, so it asks the wrapper to do it. Only
-    // https URLs are honoured, to avoid plain http, javascript:, data: and similar.
+    // navigate or open tabs itself, so it asks the wrapper to do it. Only plain
+    // https URLs are honoured, and only just after a click or key press (a click
+    // inside the frame counts for this page too), so nothing opens by itself.
     if (event.data.type === 'OPEN_URL') {
         const url = event.data.url;
-        if (typeof url === 'string' && /^https:\/\//i.test(url)) {
-            chrome.tabs.create({ url });
+        if (isHttpsUrl(url) && navigator.userActivation.isActive) {
+            try {
+                await chrome.tabs.create({ url });
+            } catch (e) {
+                console.error('Error opening link:', e);
+            }
         }
     }
 
@@ -64,7 +81,8 @@ window.addEventListener('message', async (event) => {
             const ids = stored[TIPS_KEY];
             postToSandbox({ type: 'TIPS_DATA', ids: Array.isArray(ids) ? [...new Set(ids.filter(isTipId))] : [] });
         } catch {
-            postToSandbox({ type: 'TIPS_DATA', ids: [] });
+            // Null, not an empty list: the app mustn't save over tips it couldn't read.
+            postToSandbox({ type: 'TIPS_DATA', ids: null });
         }
     }
 

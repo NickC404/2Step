@@ -5,9 +5,7 @@ import { tmpdir } from 'os';
 import path from 'path';
 import { findSite, SHARED_SUFFIXES } from '../lib/sites.js';
 import { isDomain, isHttpsUrl, isMethodList } from '../scripts/site-validation.js';
-
-// Without this, Playwright doesn't report requests made by the service worker.
-process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS = '1';
+import { openPopupOn } from './helpers.js';
 
 const DIST = path.resolve('dist');
 const SETTLE_MS = 200;
@@ -85,7 +83,7 @@ test.describe('Security', () => {
         const attackPage = `<!doctype html><script>
             addEventListener('message', e => fetch('/leak?d=' + encodeURIComponent(JSON.stringify(e.data)), { mode: 'no-cors' }));
             fetch('/alive', { mode: 'no-cors' });
-            parent.postMessage({ type: 'GET_TAB_URL' }, '*');
+            parent.postMessage({ type: 'GET_TAB_DOMAIN' }, '*');
             parent.postMessage({ type: 'OPEN_URL', url: 'https://leak.example/' }, '*');
             parent.postMessage({ type: 'SAVE_TIPS', ids: ['tip-privacy'] }, '*');
         </script>`;
@@ -132,6 +130,9 @@ test.describe('Security', () => {
                 'chrome://settings',
                 `chrome-extension://${extensionId}/popup/ui.html`,
                 ' https://evil.example/',
+                'https://',
+                'https://bank.com@evil.example/',
+                'https://user:pw@evil.example/',
                 'about:blank',
                 ['https://evil.example/'],
                 null,
@@ -139,6 +140,63 @@ test.describe('Security', () => {
             ];
             for (const url of urls) await sendFromUi({ type: 'OPEN_URL', url });
             expect(await opened()).toEqual([]);
+        });
+
+        test('does not open links unless the user has just clicked', async () => {
+            await page.evaluate(() => {
+                window.__asked = 0;
+                addEventListener('message', e => { if (e.data?.type === 'OPEN_URL') window.__asked++; });
+            });
+            // Playwright's own calls count as a user action for about five
+            // seconds, so the request is sent once that has worn off.
+            await frame.evaluate(() => {
+                setTimeout(() => window.parent.postMessage({ type: 'OPEN_URL', url: 'https://example.com/' }, '*'), 7000);
+            });
+            await settle(7500);
+            expect(await page.evaluate(() => window.__asked)).toBe(1);
+            expect(await opened()).toEqual([]);
+
+            await sendFromUi({ type: 'OPEN_URL', url: 'https://example.com/' });
+            expect(await opened()).toEqual(['https://example.com/']);
+        });
+
+        test('never saves over tips that could not be read', async () => {
+            await worker.evaluate(() => chrome.storage.local.set({ doneTips: ['tip-privacy'] }));
+            await page.close();
+            page = await context.newPage();
+            await page.addInitScript(() => {
+                if (globalThis.chrome?.storage) chrome.storage.local.get = async () => { throw new Error('unreadable'); };
+            });
+            await page.goto(`chrome-extension://${extensionId}/popup/index.html`);
+            const ui = page.frameLocator('#sandbox-frame');
+            await ui.getByRole('tab', { name: 'Tips' }).click();
+            await settle();
+            await ui.locator('#tip-tip-email-first').check();
+            await settle();
+            expect(await storedTips()).toEqual(['tip-privacy']);
+        });
+
+        test('a tick made before the saved tips arrive is added to them', async () => {
+            await worker.evaluate(() => chrome.storage.local.set({ doneTips: ['tip-privacy'] }));
+            await page.close();
+            page = await context.newPage();
+            await page.addInitScript(() => {
+                if (!globalThis.chrome?.storage) return;
+                const get = chrome.storage.local.get.bind(chrome.storage.local);
+                chrome.storage.local.get = async (key) => {
+                    await new Promise(resolve => { window.__release = resolve; });
+                    return get(key);
+                };
+            });
+            await page.goto(`chrome-extension://${extensionId}/popup/index.html`);
+            const ui = page.frameLocator('#sandbox-frame');
+            await ui.getByRole('tab', { name: 'Tips' }).click();
+            await ui.locator('#tip-tip-email-first').check();
+            await settle();
+            expect(await storedTips()).toEqual(['tip-privacy']);
+
+            await page.evaluate(() => window.__release());
+            await expect.poll(storedTips).toEqual(['tip-privacy', 'tip-email-first']);
         });
 
         test('saves real tip IDs without duplicates', async () => {
@@ -189,6 +247,12 @@ test.describe('Security', () => {
             await sendFromUi({ type: 'SAVE_TIPS', ids: ['tip-privacy'] }, sibling);
             expect(await opened()).toEqual([]);
             expect(await storedTips()).toBeUndefined();
+
+            // The same messages work from the real UI, so it was the sender that was refused.
+            await sendFromUi({ type: 'OPEN_URL', url: 'https://foreign.example/' });
+            await sendFromUi({ type: 'SAVE_TIPS', ids: ['tip-privacy'] });
+            expect(await opened()).toEqual(['https://foreign.example/']);
+            expect(await storedTips()).toEqual(['tip-privacy']);
         });
 
         test('ignores the wrapper page posting to itself', async () => {
@@ -201,28 +265,45 @@ test.describe('Security', () => {
             expect(await storedTips()).toBeUndefined();
         });
 
-        test('the UI only believes tab addresses from its wrapper', async () => {
+        test('the UI only believes tab domains from its wrapper', async () => {
             const ui = page.frameLocator('#sandbox-frame').locator('body');
             const sibling = await addForeignFrame(page, page, 'sibling');
-            await sibling.evaluate(() => parent.frames[0].postMessage({ type: 'TAB_URL', url: 'https://github.com/' }, '*'));
+            await sibling.evaluate(() => parent.frames[0].postMessage({ type: 'TAB_DOMAIN', domain: 'github.com' }, '*'));
             await settle();
             await expect(ui).not.toContainText('github.com');
 
-            await sendToUi({ type: 'TAB_URL', url: 'https://github.com/' });
+            await sendToUi({ type: 'TAB_DOMAIN', domain: 'github.com' });
             await expect(ui).toContainText('github.com');
         });
 
-        test('treats hostile tab addresses as inert', async () => {
-            const urls = ['javascript:alert(1)', 'https://<img src=x onerror=window.__pwn=1>/', 'data:text/html,x', null, 5, {}];
-            for (const url of urls) await sendToUi({ type: 'TAB_URL', url });
-            expect(await frame.evaluate(() => ({ pwn: window.__pwn, images: document.querySelectorAll('img').length })))
-                .toEqual({ images: 0 });
+        test('treats hostile tab domains as inert', async () => {
+            const panel = page.frameLocator('#sandbox-frame').locator('#tabpanel-currentSite');
+            const images = () => frame.evaluate(() => document.querySelectorAll('img').length);
+            // Checked while each one is on screen: it must appear as literal text.
+            for (const domain of ['javascript:alert(1)', '<img src=x onerror=window.__pwn=1>.example', '__proto__', 'a.constructor']) {
+                await sendToUi({ type: 'TAB_DOMAIN', domain });
+                await expect(panel.locator('h2')).toHaveText(domain);
+                await expect(panel).toContainText('Not in the 2FA Directory');
+                expect(await images()).toBe(0);
+            }
+            for (const domain of ['', null, 5, {}]) {
+                await sendToUi({ type: 'TAB_DOMAIN', domain: 'github.com' });
+                await sendToUi({ type: 'TAB_DOMAIN', domain });
+                await expect(panel, String(domain)).toContainText("This page can't be checked");
+            }
         });
     });
 
     test.describe('Frame navigation', () => {
         for (const route of ['evil-plain', 'evil-sandboxed']) {
             test(`a page cannot replace the UI: ${route}`, async () => {
+                // The page is reachable and does attack when it loads normally.
+                serverLog.length = 0;
+                const direct = await context.newPage();
+                await direct.goto(`${serverUrl}/${route}`);
+                await expect.poll(() => serverLog).toContain('/alive');
+                await direct.close();
+
                 serverLog.length = 0;
                 await frame.evaluate(url => { location.href = url; }, `${serverUrl}/${route}`).catch(() => {});
                 await settle(800);
@@ -291,8 +372,11 @@ test.describe('Security', () => {
             await site.goto(visited);
             await settle(500);
 
-            const popup = await openPopup(context, extensionId);
-            await popup.frame.evaluate(() => document.querySelectorAll('[role=tab]').forEach(tab => tab.click()));
+            const popup = await openPopupOn(context, extensionId, visited);
+            await expect(popup.panel.locator('h2')).toHaveText('127.0.0.1');
+            for (const name of ['Directory', 'FAQ', 'Tips', 'Current']) {
+                await popup.page.frameLocator('#sandbox-frame').getByRole('tab', { name }).click();
+            }
             await site.bringToFront();
             await settle(500);
 
@@ -313,6 +397,25 @@ test.describe('Security', () => {
 
             await popup.page.close();
             await site.close();
+        });
+
+        test('only the domain of the active tab reaches the UI', async () => {
+            await frame.evaluate(() => {
+                window.__messages = [];
+                addEventListener('message', e => window.__messages.push(e.data));
+            });
+            const replyFor = async (url) => {
+                await page.evaluate(u => { chrome.tabs.query = async () => [{ url: u }]; }, url);
+                await frame.evaluate(() => { window.__messages.length = 0; });
+                await sendFromUi({ type: 'GET_TAB_DOMAIN' });
+                return frame.evaluate(() => window.__messages);
+            };
+
+            expect(await replyFor('https://user:pw@www.github.com:8443/private/path?token=secret#part'))
+                .toEqual([{ type: 'TAB_DOMAIN', domain: 'www.github.com' }]);
+            for (const url of ['chrome://settings/', 'file:///Users/someone/private.txt', 'not an address', undefined]) {
+                expect(await replyFor(url), String(url)).toEqual([{ type: 'TAB_DOMAIN', domain: null }]);
+            }
         });
     });
 });
@@ -375,7 +478,7 @@ test.describe('Security: poisoned directory data', () => {
         test(`no setup guide is offered for ${host}`, async () => {
             const ui = page.frameLocator('#sandbox-frame');
             await ui.getByRole('tab', { name: 'Current' }).click();
-            await page.evaluate(url => document.getElementById('sandbox-frame').contentWindow.postMessage({ type: 'TAB_URL', url }, '*'), `https://${host}/`);
+            await page.evaluate(domain => document.getElementById('sandbox-frame').contentWindow.postMessage({ type: 'TAB_DOMAIN', domain }, '*'), host);
             await expect(ui.locator('body')).toContainText(host);
             await expect(ui.getByText('Open Setup Guide')).toHaveCount(0);
             expect(await inspectUi()).toEqual(safeUi);
