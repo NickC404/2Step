@@ -19,6 +19,8 @@ WHERE THE DATA COMES FROM
 
 Site information comes from 2FA Directory (2fa.directory), a community-maintained open project by 2factorauth. If a site is missing or out of date, you can contribute a correction there and it will reach 2Step in a later update.
 
+The names of shared hosting domains come from the Public Suffix List (publicsuffix.org).
+
 OPEN SOURCE
 
 2Step is free and MIT licensed. Source code, bug reports and feature requests: https://github.com/NickC404/2Step

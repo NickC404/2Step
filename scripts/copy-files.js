@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 
 const FILES = [
     'manifest.json',
+    'THIRD-PARTY-NOTICES.txt',
     'background.js',
     'lib/sites.js',
     '2fa.directory/sites.json',

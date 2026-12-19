@@ -23,8 +23,9 @@ Unlike many other extensions that track your browsing history to provide "useful
 - **Build Tool**: [esbuild](https://esbuild.github.io/)
 - **Testing**: [Playwright](https://playwright.dev/)
 
-## 📊 Data Source
-2Step uses the incredible data provided by the [2FA Directory](https://2fa.directory/).
+## 📊 Data Sources
+- Data sourced from [2FA Directory](https://2fa.directory/) by [2factorauth](https://github.com/2factorauth), under the MIT License. It provides every 2FA result in 2Step.
+- Shared domains, whose subdomains belong to unrelated people, come from the [Public Suffix List](https://publicsuffix.org/), under the [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/).
 
 ---
 
@@ -134,7 +135,7 @@ Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for det
 
 ## 📄 License
 
-This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for details.
+This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for details. The data and libraries it includes have their own licences, listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 ---
 Made with ❤️ by [Nick Cotterill](https://nickcotterill.co.uk)
