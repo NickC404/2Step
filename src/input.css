@@ -1,4 +1,6 @@
-@import "tailwindcss";
+/* Only the files named below are scanned, so the output depends on nothing else
+   in the repository and CI can check it is up to date. */
+@import "tailwindcss" source(none);
 
 @source "../src/**/*.{js,vue}";
 @source "../popup/**/*.html";

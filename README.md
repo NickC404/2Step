@@ -48,7 +48,7 @@ Since this extension is in development, you can load it into your browser manual
 4. **Load in Chrome**:
    - Open `chrome://extensions/`.
    - Enable "Developer mode" (top right).
-   - Click "Load unpacked" and select the `2Step` project folder.
+   - Click "Load unpacked" and select the `dist` folder.
 
 ## 🔧 Development
 

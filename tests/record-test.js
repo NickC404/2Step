@@ -20,7 +20,7 @@ import path from 'path';
     const extensionId = background.url().split('/')[2];
 
     console.log('Extension ID:', extensionId);
-    console.log('Popup URL:', `chrome-extension://${extensionId}/popup.html`);
+    console.log('Popup URL:', `chrome-extension://${extensionId}/popup/index.html`);
 
     // Open a page to test on
     const page = await context.newPage();

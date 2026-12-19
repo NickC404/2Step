@@ -1,5 +1,6 @@
 import esbuild from 'esbuild';
 import vue from 'esbuild-plugin-vue3';
+import { spawn } from 'child_process';
 import { dirname } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -44,6 +45,16 @@ async function build() {
 
     if (watch) {
         await Promise.all(contexts.map(ctx => ctx.watch()));
+        // Tailwind has its own watcher, so run it alongside esbuild's. npm puts
+        // the tailwindcss command on the PATH.
+        const css = spawn('tailwindcss', ['-i', './src/input.css', '-o', './popup/style.css', '--watch'], {
+            stdio: 'inherit',
+            shell: process.platform === 'win32',
+        });
+        css.on('error', (err) => {
+            console.error('Could not start Tailwind. Use npm run dev.', err);
+            process.exit(1);
+        });
         console.log('Watching for changes...');
     } else {
         await Promise.all(contexts.map(ctx => ctx.rebuild()));
