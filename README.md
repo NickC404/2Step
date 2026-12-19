@@ -107,7 +107,7 @@ npx playwright test -g "should filter search results"
 
 ### Test Coverage
 
-Our test suite includes **~70 tests** across 8 files, covering:
+Our test suite includes **118 tests** across 9 files, covering:
 
 - ✅ **Background Service Worker** (`background.spec.js`) - Icon updates and tab detection
 - ✅ **Search & Filtering** (`search.spec.js`) - Case-insensitive search, partial matches, edge cases
@@ -127,7 +127,7 @@ Tests run automatically on:
 - ✅ Pull requests
 - ✅ Uses GitHub Actions with automated browser setup
 
-See the [Testing Quick Reference](TESTING_QUICK_REFERENCE.md) for detailed test documentation.
+See the [testing guide](docs/08-testing.md) for detailed test documentation.
 
 ## 🤝 Contributing
 
