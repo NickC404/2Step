@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 const FILES = [
     'manifest.json',
     'background.js',
+    'lib/sites.js',
     '2fa.directory/sites.json',
     'icons/icon16.png',
     'icons/icon32.png',

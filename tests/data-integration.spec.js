@@ -1,5 +1,6 @@
 import { test, expect, chromium } from '@playwright/test';
 import path from 'path';
+import { openPopupOn } from './helpers.js';
 
 test.describe('Data Loading and Integration', () => {
     let context;
@@ -137,42 +138,17 @@ test.describe('Data Loading and Integration', () => {
         await page.close();
     });
 
-    test.skip('should handle domain normalization correctly', async () => {
-        // Skipped: Requires external network access to www.github.com
-        const page = await context.newPage();
-
-        // Test with www prefix
-        await page.goto('https://www.github.com');
-        await page.waitForTimeout(1500);
-
-        const popup = await context.newPage();
-        await popup.goto(`chrome-extension://${extensionId}/popup/ui.html`);
-        await popup.waitForTimeout(1000);
-
-        // Should show normalized domain (github.com)
-        await expect(popup.locator('text=/github.com/i')).toBeVisible();
-
-        await popup.close();
+    test('should handle domain normalization correctly', async () => {
+        const { page, panel } = await openPopupOn(context, extensionId, 'https://www.github.com/');
+        await expect(panel.locator('h2')).toHaveText('github.com');
         await page.close();
     });
 
-    test.skip('should match parent domain for subdomains', async () => {
-        // Skipped: Requires external network access to accounts.google.com
-        const page = await context.newPage();
-
-        // Test with subdomain
-        await page.goto('https://accounts.google.com');
-        await page.waitForTimeout(1500);
-
-        const popup = await context.newPage();
-        await popup.goto(`chrome-extension://${extensionId}/popup/ui.html`);
-        await popup.waitForTimeout(1000);
-
-        // Should match google.com and show 2FA available
-        const has2FAText = await popup.locator('text=/2FA Available/i').count();
-        expect(has2FAText).toBeGreaterThan(0);
-
-        await popup.close();
+    test('should match parent domain for subdomains', async () => {
+        const { page, panel } = await openPopupOn(context, extensionId, 'https://gist.github.com/');
+        await expect(panel).toContainText('Based on the entry for github.com');
+        await expect(panel).toContainText('gist.github.com');
+        await expect(panel).toContainText('2FA Supported');
         await page.close();
     });
 
@@ -282,22 +258,10 @@ test.describe('Data Loading and Integration', () => {
         await page.close();
     });
 
-    test.skip('should detect the current site from the active tab', async () => {
-        // Skipped: Requires external network access to github.com
-        const page = await context.newPage();
-        await page.goto('https://github.com');
-        await page.waitForTimeout(1500);
-
-        const popup = await context.newPage();
-        await popup.goto(`chrome-extension://${extensionId}/popup/index.html`);
-
-        const frame = popup.frameLocator('#sandbox-frame');
-        await expect(frame.locator('h1')).toContainText('2Step', { timeout: 10000 });
-
-        // Should detect the current site
-        await expect(frame.locator('text=/github.com/i')).toBeVisible({ timeout: 5000 });
-
-        await popup.close();
+    test('should detect the current site from the active tab', async () => {
+        const { page, panel } = await openPopupOn(context, extensionId, 'https://github.com/login?next=1');
+        await expect(panel).toContainText('github.com');
+        await expect(panel).toContainText('2FA Supported');
         await page.close();
     });
 

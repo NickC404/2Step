@@ -346,6 +346,7 @@
   import MethodBadge from './components/MethodBadge.vue';
   import sitesData from '../2fa.directory/sites.json';
   import faqData from '../faq/tips-faq.json';
+  import { cleanDomain, findSite, isHttpsUrl } from '../lib/sites.js';
 
   const tabs = [
     { id: 'currentSite', label: 'Current' },
@@ -475,28 +476,20 @@
     return total > shown ? `${base}, showing the first ${shown}` : base;
   });
 
-  const getSiteData = (domain) => {
-    const cleanDomain = domain.toLowerCase().replace(/^www\./, '');
-    const parts = cleanDomain.split('.');
-    let siteData = null;
-    let matchedDomain = cleanDomain;
-    for (let i = 0; i < parts.length - 1; i++) {
-      const candidate = parts.slice(i).join('.');
-      if (sitesData[candidate]) {
-        siteData = sitesData[candidate];
-        matchedDomain = candidate;
-        break;
-      }
-    }
-    // Directory data is third-party: only ever link to https pages.
-    const documentation = /^https:\/\//i.test(siteData?.documentation || '') ? siteData.documentation : '';
-    const has2FA = !!(siteData && (siteData.methods?.length || documentation));
+  const getSiteData = (hostname) => {
+    const domain = cleanDomain(hostname);
+    const match = findSite(sitesData, domain);
+    // Directory data is third-party: only ever link to plain https pages.
+    const documentation = isHttpsUrl(match?.entry.documentation) ? match.entry.documentation : '';
+    const methods = match?.entry.methods || [];
 
     return {
-      domain: cleanDomain,
-      has2FA,
-      listed: !!siteData,
-      methods: siteData?.methods || [],
+      domain,
+      // Set when the result comes from a parent domain's entry, so it can be shown.
+      matchedDomain: match && match.domain !== domain ? match.domain : '',
+      has2FA: !!(methods.length || documentation),
+      listed: !!match,
+      methods,
       documentation,
       loading: false,
       unknown: false

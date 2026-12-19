@@ -37,6 +37,7 @@
       <div>
         <h2 class="text-base font-bold text-gray-900 tracking-tight">{{ site.domain }}</h2>
         <p class="text-xs text-gray-500 mt-0.5">{{ status.summary }}</p>
+        <p v-if="site.matchedDomain" class="text-xs text-gray-500 mt-0.5">Based on the entry for {{ site.matchedDomain }}</p>
       </div>
     </div>
 

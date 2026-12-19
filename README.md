@@ -76,6 +76,7 @@ npm test
 ```
 2Step/
 ├── src/              # Vue components and source files
+├── lib/              # Site matching shared by the worker and popup
 ├── popup/            # Extension popup UI
 ├── tests/            # Playwright test suite
 ├── dist/             # Built extension (generated)

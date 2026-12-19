@@ -3,6 +3,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { createServer } from 'http';
 import { tmpdir } from 'os';
 import path from 'path';
+import { findSite, SHARED_SUFFIXES } from '../lib/sites.js';
 import { isDomain, isHttpsUrl, isMethodList } from '../scripts/site-validation.js';
 
 // Without this, Playwright doesn't report requests made by the service worker.
@@ -417,5 +418,32 @@ test.describe('Security: directory import validation', () => {
 
         const rejected = ['totp', ['<img src=x>'], ['TOTP'], [1], [null], {}, null];
         for (const value of rejected) expect(isMethodList(value), String(value)).toBe(false);
+    });
+});
+
+test.describe('Security: site matching', () => {
+    const sites = JSON.parse(readFileSync('2fa.directory/sites.json', 'utf8'));
+
+    test('nothing beneath a shared suffix inherits its entry', () => {
+        for (const suffix of SHARED_SUFFIXES) {
+            expect(findSite(sites, `paypal-login.${suffix}`), suffix).toBeNull();
+            if (sites[suffix]) expect(findSite(sites, `www.${suffix}`)?.domain).toBe(suffix);
+        }
+    });
+
+    test('names beneath a shared suffix keep their own entries', () => {
+        expect(findSite(sites, 'tfl.gov.uk')?.domain).toBe('tfl.gov.uk');
+        expect(findSite(sites, 'www.tax.service.gov.uk')?.domain).toBe('tax.service.gov.uk');
+        expect(findSite(sites, 'station.railway.app')?.domain).toBe('railway.app');
+        expect(findSite(sites, 'dashboard.render.com')?.domain).toBe('render.com');
+    });
+
+    test('hostnames are matched by whole labels, whatever their form', () => {
+        for (const host of ['github.com', 'WWW.GitHub.com', 'github.com.', 'a.b.github.com']) {
+            expect(findSite(sites, host)?.domain, host).toBe('github.com');
+        }
+        for (const host of ['evilgithub.com', 'github.com.evil.example', 'com', '127.0.0.1', 'localhost', '[::1]', 'a.constructor', '__proto__', '']) {
+            expect(findSite(sites, host), host).toBeNull();
+        }
     });
 });

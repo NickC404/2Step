@@ -42,7 +42,7 @@ jobs:
     - name: Verify build output
       run: |
         missing=0
-        for f in dist/manifest.json dist/background.js; do
+        for f in dist/manifest.json dist/background.js dist/lib/sites.js; do
           test -f "$f" && echo "✅ $f" || { echo "❌ $f missing"; missing=1; }
         done
         for d in dist/popup dist/2fa.directory; do
