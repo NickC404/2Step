@@ -1,27 +1,23 @@
-let sitesData = null;
+import { findSite } from './lib/sites.js';
 
-async function loadSitesData() {
-    if (sitesData) return sitesData;
-    try {
-        // Fetch the sites.json from the extension's folder
-        const url = chrome.runtime.getURL('2fa.directory/sites.json');
-        const response = await fetch(url);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        sitesData = await response.json();
-        return sitesData;
-    } catch (e) {
+// The promise is cached, not the result, so events arriving together while the
+// worker starts share one read. A failed load is cleared so the next event retries.
+let sitesPromise = null;
+
+function loadSitesData() {
+    sitesPromise ??= readSitesData().catch((e) => {
         console.error('Failed to load sites data:', e);
+        sitesPromise = null;
         return {};
-    }
+    });
+    return sitesPromise;
 }
 
-function getCleanDomain(url) {
-    try {
-        const hostname = new URL(url).hostname.toLowerCase();
-        return hostname.replace(/^www\./, '');
-    } catch (e) {
-        return '';
-    }
+async function readSitesData() {
+    // Fetch the sites.json from the extension's folder
+    const response = await fetch(chrome.runtime.getURL('2fa.directory/sites.json'));
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
 }
 
 async function createIconImageData(has2FA) {
@@ -102,21 +98,12 @@ async function updateAction(tabId, url) {
     }
 
     const data = await loadSitesData();
-    const domain = getCleanDomain(url);
+    const match = findSite(data, new URL(url).hostname);
 
     // null (grey) when the site isn't in the directory: that doesn't mean it
-    // lacks 2FA, only that there's no record of it.
-    let has2FA = null;
-    const parts = domain.split('.');
-    for (let i = 0; i < parts.length - 1; i++) {
-        const checkDomain = parts.slice(i).join('.');
-        const site = data[checkDomain];
-        if (site) {
-            // Sites listed with no methods or docs are known not to support 2FA
-            has2FA = !!(site.methods?.length || site.documentation);
-            break;
-        }
-    }
+    // lacks 2FA, only that there's no record of it. Sites listed with no methods
+    // or docs are known not to support it.
+    const has2FA = match ? !!(match.entry.methods?.length || match.entry.documentation) : null;
 
     await setTabIcon(tabId, await createIconImageData(has2FA));
 }

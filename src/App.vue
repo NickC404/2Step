@@ -19,7 +19,7 @@
           :aria-label="`Current site: ${currentSite.domain}, ${currentSite.has2FA ? '2FA supported' : currentSite.listed ? '2FA not supported' : 'not in the 2FA Directory'}`"
         >
           <span
-            :class="['w-1.5 h-1.5 rounded-full shrink-0', currentSite.has2FA ? 'bg-emerald-400' : currentSite.listed ? 'bg-amber-400' : 'bg-white/60']"
+            :class="['w-1.5 h-1.5 rounded-full shrink-0', currentSite.has2FA ? 'bg-emerald-400' : currentSite.listed ? 'bg-red-300' : 'bg-white/60']"
             aria-hidden="true"
           ></span>
           <span class="text-xs font-medium text-white truncate">{{ currentSite.domain }}</span>
@@ -78,7 +78,7 @@
                 type="search"
                 v-model="settings.search"
                 :label="`Search ${Object.keys(sitesData).length.toLocaleString()} sites in the 2FA Directory`"
-                placeholder="Search domains (e.g. google.com)..."
+                placeholder="Search domains (e.g. github.com)..."
                 autocorrect="off"
                 autocapitalize="off"
                 spellcheck="false"
@@ -135,7 +135,7 @@
           <!-- No results -->
           <div v-else-if="settings.search && !filteredSites.length" class="text-center py-8 px-6">
             <p class="text-sm text-gray-500">No sites found matching "{{ settings.search }}"</p>
-            <p class="text-xs text-gray-500 mt-1">Try a domain like "google.com"</p>
+            <p class="text-xs text-gray-500 mt-1">Try a domain like "github.com"</p>
           </div>
 
           <!-- Empty state: popular sites -->
@@ -334,6 +334,7 @@
     <footer class="px-4 py-4 text-center text-[10px] text-gray-500 bg-gray-50/80 backdrop-blur-sm border-t border-gray-100/50">
       <p class="pb-1.5 font-medium">Made with ❤️ by <a class="text-link hover:text-link underline transition-colors" href="https://nickcotterill.co.uk" @click.prevent="openExternal('https://nickcotterill.co.uk')" @auxclick.middle.prevent="openExternal('https://nickcotterill.co.uk')" target="_blank" rel="noopener noreferrer">Nick Cotterill</a></p>
       <p>Data sourced from <a class="text-link hover:text-link underline transition-colors" href="https://2fa.directory/gb/" @click.prevent="openExternal('https://2fa.directory/gb/')" @auxclick.middle.prevent="openExternal('https://2fa.directory/gb/')" target="_blank" rel="noopener noreferrer">2FA Directory</a> by <a class="text-link hover:text-link underline transition-colors" href="https://2factorauth-org.pages.dev/" @click.prevent="openExternal('https://2factorauth-org.pages.dev/')" @auxclick.middle.prevent="openExternal('https://2factorauth-org.pages.dev/')" target="_blank" rel="noopener noreferrer">2factorauth</a></p>
+      <p>Shared domains from the <a class="text-link hover:text-link underline transition-colors" href="https://publicsuffix.org/" @click.prevent="openExternal('https://publicsuffix.org/')" @auxclick.middle.prevent="openExternal('https://publicsuffix.org/')" target="_blank" rel="noopener noreferrer">Public Suffix List</a></p>
     </footer>
   </div>
 </template>
@@ -346,6 +347,7 @@
   import MethodBadge from './components/MethodBadge.vue';
   import sitesData from '../2fa.directory/sites.json';
   import faqData from '../faq/tips-faq.json';
+  import { cleanDomain, findSite, isHttpsUrl } from '../lib/sites.js';
 
   const tabs = [
     { id: 'currentSite', label: 'Current' },
@@ -381,7 +383,7 @@
     { domain: 'github.com',  label: 'GitHub' },
     { domain: 'amazon.com',  label: 'Amazon' },
     { domain: 'paypal.com',  label: 'PayPal' },
-    { domain: 'twitter.com', label: 'Twitter' },
+    { domain: 'x.com',       label: 'X' },
     { domain: 'outlook.com', label: 'Outlook' },
   ];
 
@@ -415,15 +417,23 @@
     window.parent.postMessage({ type: 'SAVE_TIPS', ids: [...doneTipIds.value] }, '*');
   };
 
+  // Nothing is saved until the stored list has arrived: saving sooner would
+  // replace it with only the ticks made so far.
   const toggleTip = (id) => {
     flipTip(id);
-    if (!tipsLoaded) pendingTipToggles.push(id);
-    saveTips();
+    if (tipsLoaded) {
+      saveTips();
+    } else {
+      pendingTipToggles.push(id);
+    }
   };
 
   const applySavedTips = (ids) => {
+    // Not a list: the stored tips couldn't be read. Leave them alone, so new
+    // ticks last only until the popup closes.
+    if (!Array.isArray(ids)) return;
     tipsLoaded = true;
-    doneTipIds.value = Array.isArray(ids) ? ids.filter(id => typeof id === 'string') : [];
+    doneTipIds.value = ids.filter(id => typeof id === 'string');
     if (pendingTipToggles.length) {
       pendingTipToggles.splice(0).forEach(flipTip);
       saveTips();
@@ -475,28 +485,20 @@
     return total > shown ? `${base}, showing the first ${shown}` : base;
   });
 
-  const getSiteData = (domain) => {
-    const cleanDomain = domain.toLowerCase().replace(/^www\./, '');
-    const parts = cleanDomain.split('.');
-    let siteData = null;
-    let matchedDomain = cleanDomain;
-    for (let i = 0; i < parts.length - 1; i++) {
-      const candidate = parts.slice(i).join('.');
-      if (sitesData[candidate]) {
-        siteData = sitesData[candidate];
-        matchedDomain = candidate;
-        break;
-      }
-    }
-    // Directory data is third-party: only ever link to https pages.
-    const documentation = /^https:\/\//i.test(siteData?.documentation || '') ? siteData.documentation : '';
-    const has2FA = !!(siteData && (siteData.methods?.length || documentation));
+  const getSiteData = (hostname) => {
+    const domain = cleanDomain(hostname);
+    const match = findSite(sitesData, domain);
+    // Directory data is third-party: only ever link to plain https pages.
+    const documentation = isHttpsUrl(match?.entry.documentation) ? match.entry.documentation : '';
+    const methods = match?.entry.methods || [];
 
     return {
-      domain: cleanDomain,
-      has2FA,
-      listed: !!siteData,
-      methods: siteData?.methods || [],
+      domain,
+      // Set when the result comes from a parent domain's entry, so it can be shown.
+      matchedDomain: match && match.domain !== domain ? match.domain : '',
+      has2FA: !!(methods.length || documentation),
+      listed: !!match,
+      methods,
       documentation,
       loading: false,
       unknown: false
@@ -555,16 +557,12 @@
         return;
       }
 
-      if (event.data.type === 'TAB_URL') {
-        try {
-          const url = new URL(event.data.url);
-          if (url.protocol === 'http:' || url.protocol === 'https:') {
-            checkSite(url.hostname);
-          } else {
-            // chrome:// pages, the new-tab page, local files
-            setUncheckable();
-          }
-        } catch (e) {
+      if (event.data.type === 'TAB_DOMAIN') {
+        const { domain } = event.data;
+        if (typeof domain === 'string' && domain) {
+          checkSite(domain);
+        } else {
+          // chrome:// pages, the new-tab page, local files
           setUncheckable();
         }
       }
@@ -575,7 +573,7 @@
     });
 
     // Use '*' as target — parent is always the extension popup page.
-    window.parent.postMessage({ type: 'GET_TAB_URL' }, '*');
+    window.parent.postMessage({ type: 'GET_TAB_DOMAIN' }, '*');
     window.parent.postMessage({ type: 'GET_TIPS' }, '*');
 
     // The wrapper always answers, but if its reply never arrives (it failed to

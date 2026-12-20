@@ -15,9 +15,14 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const OUT = resolve(__dirname, '../icons');
 const SIZES = [16, 32, 48, 128];
 
-const svg = (size) => `<!doctype html><meta charset="utf-8">
+// The Web Store icon is 128x128 with the artwork inside a 96x96 area and 16px
+// of transparent padding. The shield spans y 2..22 (20 units), so a viewBox of
+// 26.667 units centred on (12, 12) renders it 96px tall.
+const STORE_VIEWBOX = '-1.3333 -1.3333 26.6667 26.6667';
+
+const svg = (size, viewBox = '0 0 24 24') => `<!doctype html><meta charset="utf-8">
 <style>html,body{margin:0;padding:0;background:transparent}</style>
-<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24">
+<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${viewBox}">
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="0" y2="24" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#2563eb"/>
@@ -40,6 +45,12 @@ for (const size of SIZES) {
   await writeFile(resolve(OUT, `icon${size}.png`), buf);
   console.log(`  wrote icons/icon${size}.png`);
 }
+
+await page.setContent(svg(128, STORE_VIEWBOX), { waitUntil: 'networkidle' });
+const storeEl = await page.$('svg');
+const storePath = resolve(__dirname, '../store-assets/store-icon.png');
+await writeFile(storePath, await storeEl.screenshot({ omitBackground: true }));
+console.log('  wrote store-assets/store-icon.png');
 
 await browser.close();
 console.log('Done.');

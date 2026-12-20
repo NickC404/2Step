@@ -1,4 +1,5 @@
 import { test, expect, chromium } from '@playwright/test';
+import { readFileSync } from 'fs';
 import path from 'path';
 
 test.describe('Accessibility and User Experience', () => {
@@ -102,6 +103,14 @@ test.describe('Accessibility and User Experience', () => {
         await page.close();
     });
 
+    test('should ship the licences of the work it includes', () => {
+        const notices = readFileSync('dist/THIRD-PARTY-NOTICES.txt', 'utf8');
+        for (const text of [
+            'Data sourced from 2FA Directory by 2factorauth.', 'Josh Davis', 'https://mozilla.org/MPL/2.0/',
+            'Yuxi (Evan) You', 'Tailwind Labs, Inc.',
+        ]) expect(notices).toContain(text);
+    });
+
     test('should have proper footer with credits and links', async () => {
         const page = await context.newPage();
         await page.goto(`chrome-extension://${extensionId}/popup/ui.html`);
@@ -115,6 +124,7 @@ test.describe('Accessibility and User Experience', () => {
         const footer = page.locator('footer');
         await expect(footer.locator('text=/Nick Cotterill/i')).toBeVisible();
         await expect(footer.locator('a[href*="2fa.directory"]')).toBeVisible();
+        await expect(footer.locator('a[href*="publicsuffix.org"]')).toBeVisible();
 
         // Links should have target="_blank"
         const links = page.locator('footer a[target="_blank"]');

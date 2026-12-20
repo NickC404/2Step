@@ -23,8 +23,9 @@ Unlike many other extensions that track your browsing history to provide "useful
 - **Build Tool**: [esbuild](https://esbuild.github.io/)
 - **Testing**: [Playwright](https://playwright.dev/)
 
-## 📊 Data Source
-2Step uses the incredible data provided by the [2FA Directory](https://2fa.directory/).
+## 📊 Data Sources
+- Data sourced from [2FA Directory](https://2fa.directory/) by [2factorauth](https://github.com/2factorauth), under the MIT License. It provides every 2FA result in 2Step.
+- Shared domains, whose subdomains belong to unrelated people, come from the [Public Suffix List](https://publicsuffix.org/), under the [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/).
 
 ---
 
@@ -48,7 +49,7 @@ Since this extension is in development, you can load it into your browser manual
 4. **Load in Chrome**:
    - Open `chrome://extensions/`.
    - Enable "Developer mode" (top right).
-   - Click "Load unpacked" and select the `2Step` project folder.
+   - Click "Load unpacked" and select the `dist` folder.
 
 ## 🔧 Development
 
@@ -76,6 +77,7 @@ npm test
 ```
 2Step/
 ├── src/              # Vue components and source files
+├── lib/              # Site matching shared by the worker and popup
 ├── popup/            # Extension popup UI
 ├── tests/            # Playwright test suite
 ├── dist/             # Built extension (generated)
@@ -105,7 +107,7 @@ npx playwright test -g "should filter search results"
 
 ### Test Coverage
 
-Our test suite includes **~70 tests** across 8 files, covering:
+Our test suite includes **118 tests** across 9 files, covering:
 
 - ✅ **Background Service Worker** (`background.spec.js`) - Icon updates and tab detection
 - ✅ **Search & Filtering** (`search.spec.js`) - Case-insensitive search, partial matches, edge cases
@@ -125,7 +127,7 @@ Tests run automatically on:
 - ✅ Pull requests
 - ✅ Uses GitHub Actions with automated browser setup
 
-See the [Testing Quick Reference](TESTING_QUICK_REFERENCE.md) for detailed test documentation.
+See the [testing guide](docs/08-testing.md) for detailed test documentation.
 
 ## 🤝 Contributing
 
@@ -133,7 +135,7 @@ Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for det
 
 ## 📄 License
 
-This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for details.
+This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for details. The data and libraries it includes have their own licences, listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 ---
 Made with ❤️ by [Nick Cotterill](https://nickcotterill.co.uk)

@@ -1,5 +1,6 @@
 import { test, expect, chromium } from '@playwright/test';
 import path from 'path';
+import { openPopupOn } from './helpers.js';
 
 test.describe('Edge Cases and Error Handling', () => {
     let context;
@@ -143,42 +144,31 @@ test.describe('Edge Cases and Error Handling', () => {
         await page.close();
     });
 
-    test.skip('should handle subdomain detection correctly', async () => {
-        // Skipped: Requires external network access to mail.google.com
-        const page = await context.newPage();
-
-        await page.goto('https://mail.google.com');
-        await page.waitForTimeout(1500);
-
-        const popup = await context.newPage();
-        await popup.goto(`chrome-extension://${extensionId}/popup/ui.html`);
-        await popup.waitForTimeout(1000);
-
-        const hasGoogleDomain = await popup.locator('text=/google.com/i').isVisible();
-
-        if (hasGoogleDomain) {
-            await expect(popup.locator('text=/2FA Supported/i')).toBeVisible();
-        }
-
-        await popup.close();
+    test('should handle subdomain detection correctly', async () => {
+        const { page, panel } = await openPopupOn(context, extensionId, 'https://a.b.github.com/');
+        await expect(panel).toContainText('a.b.github.com');
+        await expect(panel).toContainText('2FA Supported');
         await page.close();
     });
 
-    test.skip('should handle www prefix correctly', async () => {
-        // Skipped: Requires external network access to www.github.com
-        const page = await context.newPage();
-
-        await page.goto('https://www.github.com');
-        await page.waitForTimeout(1500);
-
-        const popup = await context.newPage();
-        await popup.goto(`chrome-extension://${extensionId}/popup/ui.html`);
-        await popup.waitForTimeout(1000);
-
-        await expect(popup.locator('text=/github.com/i')).toBeVisible();
-
-        await popup.close();
+    test('should handle www prefix correctly', async () => {
+        const { page, panel } = await openPopupOn(context, extensionId, 'https://WWW.GitHub.com:443/');
+        await expect(panel).toContainText('2FA Supported');
+        await expect(panel.locator('h2')).toHaveText('github.com');
         await page.close();
+    });
+
+    test('should not apply a shared suffix entry to the sites beneath it', async () => {
+        for (const url of ['https://www.camden.gov.uk/', 'https://paypal-login.carrd.co/']) {
+            const { page, panel } = await openPopupOn(context, extensionId, url);
+            await expect(panel).toContainText('Not in the 2FA Directory');
+            await page.close();
+        }
+
+        const govUk = await openPopupOn(context, extensionId, 'https://www.gov.uk/');
+        await expect(govUk.panel).not.toContainText('Not in the 2FA Directory');
+        await expect(govUk.panel.locator('h2')).toHaveText('gov.uk');
+        await govUk.page.close();
     });
 
     test('should handle popup reopening without data loss', async () => {

@@ -1,14 +1,19 @@
 <template>
-  <span class="inline-block border rounded-lg font-bold uppercase tracking-tight px-1.5 py-0.5 text-[10px] bg-emerald-50 border-emerald-100/50 text-emerald-700">
-    {{ method.toUpperCase() }}
+  <span :class="['inline-block rounded-lg font-bold uppercase tracking-tight px-1.5 py-0.5 text-[10px]', config.colorClass]">
+    {{ config.shortLabel }}
   </span>
 </template>
 
 <script setup>
-defineProps({
+import { computed } from 'vue';
+import { getMethod } from '../methodConfig.js';
+
+const props = defineProps({
   method: {
     type: String,
     required: true
   }
 });
+
+const config = computed(() => getMethod(props.method));
 </script>
