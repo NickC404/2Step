@@ -128,7 +128,7 @@ grep -oE 'fetch\([^)]{0,60}' background.js lib/*.js popup/*.js
 grep -ohE 'http://[a-zA-Z0-9./_-]+' background.js lib/*.js popup/*.js popup/*.html | sort -u
 ```
 
-Result for 1.0.0 (19 December 2026):
+Result for 1.1.0 (20 December 2026):
 
 ```
 fetch(                 background.js
@@ -186,4 +186,4 @@ These tests run on every push and pull request to `main` (see [08-testing.md](08
 - **The browser.** Chrome itself contacts the Chrome Web Store to check for extension updates, and may send usage statistics under its own settings. That is Chrome's behaviour, not 2Step's, and happens for every extension.
 - **Sites the user chooses to open.** Clicking a setup guide link loads that site, which then has its own privacy policy.
 - **Opening tabs.** The CSP doesn't cover `chrome.tabs.create`. The wrapper requires a recent click or key press, but that no user data goes into an opened address rests on the code, review and tests.
-- **The static scan isn't automated.** It was run by hand for 1.0.0. The CSP and the two privacy tests are the standing checks, so repeat the scan before a release if you want that evidence for the new version.
+- **The static scan isn't automated.** It was run by hand for 1.1.0. The CSP and the two privacy tests are the standing checks, so repeat the scan before a release if you want that evidence for the new version.

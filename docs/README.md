@@ -1,6 +1,6 @@
 # 2Step: how the extension works
 
-These documents explain how 2Step works inside: what runs where, how the parts talk to each other, where the data comes from, and how the extension is built, tested and released. They describe version 1.0.0 (`manifest.json`).
+These documents explain how 2Step works inside: what runs where, how the parts talk to each other, where the data comes from, and how the extension is built, tested and released. They describe version 1.1.0 (`manifest.json`).
 
 For a user-facing summary, see the [top-level README](../README.md). For the security policy and how to report a vulnerability, see [SECURITY.md](../SECURITY.md).
 
